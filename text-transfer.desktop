@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=文字传输助手
+Comment=手机到电脑文字传输工具
+Exec=/bin/bash -c "sleep 10 && /home/q/桌面/未命名文件夹/start-app.sh"
+Icon=/home/q/桌面/未命名文件夹/icon.png
+Terminal=false
+Type=Application
+Categories=Utility;
+StartupNotify=true
+X-GNOME-Autostart-enabled=true
+X-GNOME-Delay=10

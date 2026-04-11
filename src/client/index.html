@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手机到电脑文字传输</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 400px;
+            margin: 0 auto;
+            padding: 20px;
+            text-align: center;
+            background-color: #f5f5f5;
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 15px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            resize: vertical;
+            font-family: inherit;
+            margin-bottom: 20px;
+        }
+        .button-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        button {
+            flex: 1;
+            padding: 12px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .send-button {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .send-button:hover {
+            background-color: #45a049;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        .enter-button {
+            background-color: #ff9800;
+            color: white;
+        }
+        .enter-button:hover {
+            background-color: #f57c00;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+        .status {
+            margin-top: 20px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+        }
+        .success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .loading {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        .history {
+            margin-top: 20px;
+            text-align: left;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .history-title {
+            font-size: 14px;
+            font-weight: bold;
+            color: #666;
+            margin-bottom: 10px;
+        }
+        .history-item {
+            background-color: #fff;
+            padding: 8px 12px;
+            margin-bottom: 6px;
+            border-radius: 4px;
+            font-size: 13px;
+            border-left: 3px solid #4CAF50;
+        }
+        .history-item.enter {
+            border-left-color: #ff9800;
+        }
+        .history-time {
+            color: #999;
+            font-size: 11px;
+        }
+        .history-text {
+            color: #333;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <h1>手机到电脑文字传输</h1>
+    <textarea id="text" placeholder="在此输入要发送到电脑的文字..."></textarea>
+    <div class="button-container">
+        <button class="send-button" onclick="sendText()">发送到光标</button>
+        <button class="enter-button" onclick="sendEnter()">发送回车</button>
+    </div>
+    <div id="status" class="status"></div>
+    <div class="history" id="historyContainer" style="display:none;">
+        <div class="history-title">发送历史</div>
+        <div id="historyList"></div>
+    </div>
+    
+    <script>
+        var ws = null;
+        var useWebSocket = true;
+        var reconnectAttempts = 0;
+        var maxReconnectAttempts = 5;
+        var reconnectDelay = 1000;
+        var lastSendTime = 0;
+        var minSendInterval = 100;
+        var statusTimeout = null;
+        var lastStatusTime = 0;
+
+        function escapeHtml(text) {
+            const temp = document.createElement('div');
+            temp.textContent = text;
+            return temp.innerHTML;
+        }
+
+        function getWsUrl() {
+            var host = window.location.hostname;
+            var port = window.location.port;
+            return 'ws://' + host + (port ? ':' + port : '') + '/ws';
+        }
+
+        function connectWebSocket() {
+            try {
+                ws = new WebSocket(getWsUrl());
+                ws.onopen = function() {
+                    useWebSocket = true;
+                    reconnectAttempts = 0;
+                    reconnectDelay = 1000;
+                    showStatus('WebSocket连接成功', 'success');
+                };
+                ws.onclose = function(event) {
+                    useWebSocket = false;
+                    ws = null;
+                    console.log('WebSocket连接已关闭:', event.code, event.reason);
+                    if (reconnectAttempts < maxReconnectAttempts) {
+                        reconnectAttempts++;
+                        const delay = Math.min(reconnectDelay * 2, 30000);
+                        console.log(`WebSocket重连尝试 ${reconnectAttempts}/${maxReconnectAttempts}，延迟 ${delay}ms`);
+                        setTimeout(connectWebSocket, delay);
+                        reconnectDelay = delay;
+                        showStatus(`WebSocket连接已关闭，${delay}ms后尝试重连`, 'error');
+                    } else {
+                        showStatus('WebSocket重连失败，切换到HTTP模式', 'error');
+                    }
+                };
+                ws.onerror = function(error) {
+                    useWebSocket = false;
+                    console.error('WebSocket 错误:', error);
+                    // 不在这里触发重连，由onclose处理
+                };
+                ws.onmessage = function(event) {
+                    try {
+                        var data = JSON.parse(event.data);
+                        if (data.success) {
+                            showStatus('文字已成功发送到电脑！', 'success');
+                            document.getElementById('text').value = '';
+                        } else {
+                            showStatus('发送失败: ' + (data.error || '未知错误'), 'error');
+                        }
+                        loadHistory();
+                    } catch (e) {
+                        console.error('WebSocket消息解析失败:', e);
+                        showStatus('收到无效响应', 'error');
+                    }
+                };
+            } catch (e) {
+                useWebSocket = false;
+                console.error('WebSocket连接失败:', e);
+                if (reconnectAttempts < maxReconnectAttempts) {
+                    reconnectAttempts++;
+                    const delay = Math.min(reconnectDelay * 2, 30000);
+                    console.log(`WebSocket重连尝试 ${reconnectAttempts}/${maxReconnectAttempts}，延迟 ${delay}ms`);
+                    setTimeout(connectWebSocket, delay);
+                    reconnectDelay = delay;
+                    showStatus(`WebSocket连接失败，${delay}ms后尝试重连`, 'error');
+                } else {
+                    showStatus('WebSocket重连失败，切换到HTTP模式', 'error');
+                }
+            }
+        }
+
+        connectWebSocket();
+
+        function sendText() {
+            var text = document.getElementById('text').value.trim();
+            if (!text) {
+                showStatus('请输入文字', 'error');
+                return;
+            }
+
+            var now = Date.now();
+            if (now - lastSendTime < minSendInterval) {
+                showStatus('发送太频繁，请稍后再试', 'error');
+                return;
+            }
+            lastSendTime = now;
+
+            showStatus('正在发送...', 'loading');
+
+            if (useWebSocket && ws && ws.readyState === WebSocket.OPEN) {
+                document.getElementById('text').value = '';
+                ws.send(JSON.stringify({ text: text, target: 'cursor' }));
+            } else {
+                fetch('/send', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text: text, target: 'cursor' })
+                })
+                .then(function(response) { return response.json(); })
+                .then(function(data) {
+                    if (data.success) {
+                        showStatus('文字已成功发送到电脑！', 'success');
+                        document.getElementById('text').value = '';
+                        loadHistory();
+                    } else {
+                        showStatus('发送失败: ' + (data.error || '未知错误'), 'error');
+                    }
+                })
+                .catch(function(error) {
+                    showStatus('发送失败: ' + error.message, 'error');
+                });
+            }
+        }
+
+        function sendEnter() {
+            showStatus('正在发送回车...', 'loading');
+
+            if (useWebSocket && ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ target: 'enter' }));
+            } else {
+                fetch('/send', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ target: 'enter' })
+                })
+                .then(function(response) { return response.json(); })
+                .then(function(data) {
+                    if (data.success) {
+                        showStatus('回车已成功发送！', 'success');
+                        loadHistory();
+                    } else {
+                        showStatus('发送失败: ' + (data.error || '未知错误'), 'error');
+                    }
+                })
+                .catch(function(error) {
+                    showStatus('发送失败: ' + error.message, 'error');
+                });
+            }
+        }
+        
+        function showStatus(message, type) {
+            const now = Date.now();
+            lastStatusTime = now;
+
+            if (statusTimeout) {
+                clearTimeout(statusTimeout);
+            }
+
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = message;
+            statusDiv.className = 'status ' + type;
+
+            statusTimeout = setTimeout(() => {
+                if (lastStatusTime === now) {
+                    statusDiv.textContent = '';
+                    statusDiv.className = 'status';
+                }
+            }, 3000);
+        }
+        
+        // 支持按 Enter 键发送（Shift+Enter 换行）
+        document.getElementById('text').addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendText();
+            }
+        });
+
+        // 加载历史记录
+        function loadHistory() {
+            fetch('/history')
+                .then(response => response.json())
+                .then(data => {
+                    var container = document.getElementById('historyContainer');
+                    var list = document.getElementById('historyList');
+                    if (data.success && data.history && data.history.length > 0) {
+                        container.style.display = 'block';
+                        list.innerHTML = '';
+                        data.history.forEach(function(item) {
+                            var div = document.createElement('div');
+                            div.className = 'history-item' + (item.target === 'enter' ? ' enter' : '');
+
+                            var timeDiv = document.createElement('div');
+                            timeDiv.className = 'history-time';
+                            timeDiv.textContent = item.time;
+
+                            var textDiv = document.createElement('div');
+                            textDiv.className = 'history-text';
+                            textDiv.textContent = item.text || '[回车]';
+
+                            div.appendChild(timeDiv);
+                            div.appendChild(textDiv);
+                            list.appendChild(div);
+                        });
+                    } else {
+                        container.style.display = 'none';
+                    }
+                })
+                .catch(function(error) {
+                    console.error('加载历史记录失败:', error);
+                });
+        }
+
+        // 页面加载时获取历史记录
+        loadHistory();
+    </script>
+</body>
+</html>

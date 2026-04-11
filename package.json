@@ -1,0 +1,46 @@
+{
+  "name": "simple-text-transfer",
+  "version": "1.0.0",
+  "description": "手机到电脑文字传输工具",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "build": "electron-builder",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "ws": "^8.17.1"
+  },
+  "devDependencies": {
+    "electron": "^41.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "keywords": [
+    "text",
+    "transfer",
+    "remote",
+    "input"
+  ],
+  "author": "",
+  "license": "MIT",
+  "build": {
+    "appId": "com.texttransfer.app",
+    "productName": "文字传输助手",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "package.json",
+      "icon.png"
+    ],
+    "linux": {
+      "target": ["deb", "AppImage"],
+      "category": "Utility",
+      "icon": "icon.png"
+    }
+  }
+}
