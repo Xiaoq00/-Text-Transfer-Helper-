@@ -2,7 +2,7 @@
 
 > 📱 手机到电脑的无线文字传输工具 - 简单、快速、可靠
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/your-repo/text-transfer)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/Xiaoq00/-Text-Transfer-Helper-)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey.svg)]()
 
@@ -46,6 +46,7 @@
   - 退出程序
 - 🚀 **开机自启动** - 支持开机自动运行，静默启动
 - 🎨 **移动端适配** - 响应式设计，手机浏览器完美显示
+- 🎨 **主题切换** - 支持浅色、深色、蓝色三种主题，自动保存偏好
 - 🌈 **状态反馈** - 实时显示连接状态和发送耗时
 - 🔒 **单实例运行** - 防止程序多开
 
@@ -144,10 +145,7 @@ npm start
 如果你想自己构建 exe 文件：
 
 ```bash
-# 方法1：使用批处理脚本
-double-click 构建Windows安装包.bat
-
-# 方法2：手动构建
+# 手动构建
 npm install
 npm run build:win
 ```
@@ -305,8 +303,7 @@ text-transfer-helper/
 ├── CHANGELOG.md            # 更新日志
 ├── icon.png                # 应用图标
 │
-├── start-app.bat           # Windows启动脚本
-├── start-app.sh            # Linux启动脚本
+├── install-deps.bat        # 依赖安装脚本
 │
 ├── src/
 │   ├── client/
@@ -328,11 +325,13 @@ text-transfer-helper/
 
 ## 📝 更新日志
 
-### v1.1.0 (2026-04-25)
+### v1.1.0 (2026-04-26)
 - ✨ PowerShell进程池优化，速度提升3-8倍
+- 🎨 新增主题切换功能（浅色、深色、蓝色）
 - 🐛 修复重复发送问题
 - 🐛 修复中文乱码问题
 - ⚡ 优化前端响应速度
+- 🎯 优化移动端UI设计，参考现代聊天应用风格
 
 ### v1.0.0 (2026-04-11)
 - 🎉 初始版本发布
